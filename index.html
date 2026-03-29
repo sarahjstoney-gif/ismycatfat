@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Is my cat fat? | AI Assessment</title>
+    <style>
+        /* CSS: Making the app look professional and friendly */
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f4f8; text-align: center; padding: 20px; color: #2c3e50; }
+        .container { max-width: 500px; margin: auto; background: white; padding: 30px; border-radius: 25px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        h1 { margin-bottom: 5px; color: #2c3e50; }
+        #result-card { border-radius: 20px; padding: 20px; background: white; margin-top: 20px; border: 1px solid #eee; }
+        #image-preview { margin: 15px 0; max-width: 100%; height: auto; border: 8px solid #ecf0f1; border-radius: 15px; display: none; max-height: 400px; }
+        .primary-btn { background: #3498db; color: white; border: none; padding: 15px 40px; font-size: 1.1rem; border-radius: 50px; cursor: pointer; font-weight: bold; display: inline-block; transition: 0.3s; }
+        .primary-btn:hover { background: #2980b9; transform: translateY(-2px); }
+        #label-container { margin-top: 15px; font-size: 1.4rem; font-weight: bold; min-height: 80px; }
+        .advice { font-size: 1rem; color: #555; font-weight: normal; margin-top: 10px; display: block; line-height: 1.4; }
+        .save-btn { background: #2ecc71; color: white; border: none; padding: 12px 25px; font-size: 1rem; border-radius: 50px; cursor: pointer; font-weight: bold; margin-top: 20px; display: none; }
+        .save-btn:hover { background: #27ae60; }
+        input[type="file"] { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Is my cat fat?</h1>
+    <p><i>The Expert AI Assessment</i></p>
+    
+    <label class="primary-btn">
+        Choose a Cat Photo
+        <input type="file" id="file-input" accept="image/*" onclick="this.value=null;" onchange="loadFile(event)">
+    </label>
+    
+    <div id="result-card">
+        <img id="image-preview">
+        <div id="label-container">Waiting for a suspect...</div>
+    </div>
+    
+    <button class="save-btn" id="save-btn" onclick="saveResultCard()">Save This Result</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
+<script type="text/javascript">
+    /* JAVASCRIPT: The AI Logic */
+    const URL = "https://teachablemachine.withgoogle.com/models/zFeLKl6Xc/"; 
+
+    let model, maxPredictions;
+
+    // Load the model when the page opens
+    async function loadModel() {
+        try {
+            model = await tmImage.load(URL + "model.json", URL + "metadata.json");
+            maxPredictions = model.getTotalClasses();
+            console.log("AI Ready");
+        } catch (e) {
+            document.getElementById("label-container").innerText = "Connecting to AI...";
+        }
+    }
+    loadModel();
+
+    // Function to handle the image upload
+    function loadFile(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        const image = document.getElementById('image-preview');
+        const labelContainer = document.getElementById("label-container");
+        const saveBtn = document.getElementById("save-btn");
+
+        labelContainer.innerHTML = "Consulting the Council of Biscuits... 🍪";
+        saveBtn.style.display = "none";
+        
+        reader.onload = function(e) {
+            image.src = e.target.result;
+            image.style.display = "inline-block";
+            image.onload = () => predict();
+        };
+        reader.readAsDataURL(file);
+    }
+
+    // AI Prediction Function
+    async function predict() {
+        const image = document.getElementById('image-preview');
+        const prediction = await model.predict(image);
+        
+        let highestProb = 0;
+        let bestMatch = "";
+
+        for (let i = 0; i < maxPredictions; i++) {
+            if (prediction[i].probability > highestProb) {
+                highestProb = prediction[i].probability;
+                bestMatch = prediction[i].className;
+            }
+        }
+
+        const labelContainer = document.getElementById("label-container");
+        const saveBtn = document.getElementById("save-btn");
+        const cleanMatch = bestMatch.toLowerCase().trim();
+
+        // 🎯 STRICTOR THRESHOLD (0.85): 
+        // If the AI is not 85% sure, it will show an error. 
+        // This prevents photos of people or objects from being called a cat.
+        if (highestProb > 0.85) { 
+            if (cleanMatch.includes("overweight")) {
+                labelContainer.innerHTML = "Verdict: A Proper Unit 🪐<br><span class='advice'>Bless them, they're a bit of a heavyweight! Time to cut back on second breakfasts.</span>";
+                saveBtn.style.display = "inline-block";
+            } 
+            else if (cleanMatch.includes("normal")) {
+                labelContainer.innerHTML = "Verdict: Slinky! ✅<br><span class='advice'>Spot on! Your cat is as trim as a prize-winning whippet. Top marks!</span>";
+                saveBtn.style.display = "inline-block";
+            } 
+            else {
+                // If it finds a different label name entirely
+                labelContainer.innerHTML = "Verdict: " + bestMatch;
+                saveBtn.style.display = "inline-block";
+            }
+        } else {
+            // Low confidence message (for people, blurry shots, or non-cats)
+            labelContainer.innerHTML = "I'm not sure this is a cat.<br><span class='advice'>Confidence is low. Please try a clear, top-down photo!</span>";
+            saveBtn.style.display = "none";
+        }
+    }
+
+    // Screenshot function
+    function saveResultCard() {
+        const card = document.getElementById("result-card");
+        html2canvas(card, { useCORS: true, allowTaint: true, scale: 2 }).then(canvas => {
+            const link = document.createElement("a");
+            link.download = "Cat_Verdict.png";
+            link.href = canvas.toDataURL("image/png");
+            link.click();
+        });
+    }
+</script>
+</body>
+</html>
